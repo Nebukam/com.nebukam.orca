@@ -117,6 +117,7 @@ simulation.SetObstaclePoints(door, newPoints);
 - **Two points** make a wall that works from both sides.
 - **Clockwise** polygons are inside out: agents can't leave them. Use it for the limits of an area.
 - With `ObstacleSettings.edge`, points are an **open path** instead of a closed polygon. It only blocks agents coming from its right.
+- The **elevation** of points is ignored: by default, obstacles go from 0 to 1. If your ground is anywhere else, set the `baseline` and `height` of their `ObstacleSettings`, or agents go right through.
 - Avoid acute angles in concave polygons, as well as polygons crossing themselves. It's fine if different obstacles overlap.
 - Agents see where obstacles are, not where they are going: they don't get out of the way of one that moves, however slow it is. For something they should make way for, like a vehicle, use an agent with `navigationEnabled = false` and update its position & velocity yourself. The _Moving Obstacles_ sample has both.
 
@@ -148,6 +149,20 @@ Import them from the _Samples_ tab of the package, in the Package Manager, then 
 | **Moving Obstacles** | Two crowds going through a sliding gate, which is an obstacle, and getting out of the way of rolling boulders, which are agents. |
 | **Raycasts** | What an agent sees around it, among walls and other agents, with hundreds of rays per frame. |
 | **Crowd** | 10,000 agents steered, simulated and rendered from jobs. |
+
+## AI agents
+
+The package comes with a [skill](AIAssistantSkills/nebukam-orca/SKILL.md): a page that tells AI agents how to use it, which sample to start from, and what usually goes wrong. They may not see the package otherwise, as it is installed in a folder that searches skip.
+
+- **Unity's Assistant** finds it by itself. Allow it in _Preferences > AI > Skills_.
+- **Claude Code, Codex, Cursor and others** need a copy of it in your project. Run this from its folder:
+  ```
+  npx skills add Nebukam/com.nebukam.orca
+  ```
+- For anything else, or if you'd rather not have a copy, add this line to the `AGENTS.md` or `CLAUDE.md` of your project:
+  ```
+  Before writing code that uses N:ORCA, read Library/PackageCache/com.nebukam.orca@*/AIAssistantSkills/nebukam-orca/SKILL.md
+  ```
 
 ## Performance
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0] - Unreleased
+## [2.0.0]
 
 A rewrite, as a standalone package. See the [README](README.md#upgrading-from-v1) for how to upgrade.
 
@@ -10,6 +10,7 @@ A rewrite, as a standalone package. See the [README](README.md#upgrading-from-v1
 - Agents' data can be read and written from jobs, and these jobs can be chained with the simulation.
 - Agents can be teleported, added and removed at any time, as well as obstacles.
 - New samples: Getting Started, Ring, Moving Obstacles, Raycasts, and Crowd with its 10,000 agents. They replace the previous ones, which were only visible in the scene view.
+- A skill for AI agents to know how to use the package, see the [README](README.md#ai-agents).
 - Tests.
 
 ### Changed
