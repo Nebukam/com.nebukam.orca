@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2021 Timothé Lapetite - nebukam@gmail.com
+// Copyright (c) 2021 Timothé Lapetite - nebukam@gmail.com
 // 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -18,254 +18,120 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using Unity.Mathematics;
-using static Unity.Mathematics.math;
-using Nebukam.Common;
+using System;
 
 namespace Nebukam.ORCA
 {
 
-    public interface IAgent : IVertex
+    /// <summary>
+    /// Handle to an agent, valid until that agent is removed.
+    /// The default value never refers to an agent.
+    /// </summary>
+    public readonly struct AgentId : IEquatable<AgentId>
     {
 
         /// <summary>
-        /// Preferred velocity of the agent.
-        /// This is the 'ideal', desired velocity.
-        /// Note : The agent velocity is multiplied by the simulation's timestep.
+        /// Where this agent is in the bulk arrays of the simulation, e.g <see cref="ORCASimulation.positions"/>.
+        /// It doesn't change for as long as the agent exists, whatever happens to the others.
         /// </summary>
-        float3 prefVelocity { get; set; }
-        /// <summary>
-        /// Simulated, collision-free velocity.
-        /// </summary>
-        float3 velocity { get; set; }
+        public readonly int index;
+        internal readonly int version;
 
-        /// <summary>
-        /// Height of the agent.
-        /// </summary>
-        float height { get; set; }
-        /// <summary>
-        /// Radius of the agent when resolving agent-agent collisions.
-        /// </summary>
-        float radius { get; set; }
-        /// <summary>
-        /// Radius of the agent when resolving agent-obstacle collisions.
-        /// </summary>
-        float radiusObst { get; set; }
-        /// <summary>
-        /// Maximum allowed speed of the agent.
-        /// This is used to avoid deadlock situation where a slight
-        /// boost in velocity could help solve more complex scenarios.
-        /// </summary>
-        float maxSpeed { get; set; }
+        internal AgentId(int index, int version)
+        {
+            this.index = index;
+            this.version = version;
+        }
 
-        /// <summary>
-        /// Maxmimum number of neighbors this agent accounts for in the simulation
-        /// </summary>
-        int maxNeighbors { get; set; }
-        /// <summary>
-        /// Maximum distance at which this agent consider avoiding other agents
-        /// </summary>
-        float neighborDist { get; set; }
+        public bool Equals(AgentId other) { return index == other.index && version == other.version; }
+        public override bool Equals(object obj) { return obj is AgentId other && Equals(other); }
+        public override int GetHashCode() { return unchecked(index * 397 ^ version); }
+        public override string ToString() { return version == 0 ? "Agent(none)" : $"Agent({index}:{version})"; }
 
-        [System.Obsolete("neighborElevation is ignored by the simulation")]
-        float neighborElevation { get; set; }
-
-        /// <summary>
-        /// Used to modulate distance checks toward other agents within the simulation.
-        /// Picture this property as an 'anticipation' capability toward other agents.
-        /// The impact of that value on the simulation is highly dependent on the surrounding of an agent.
-        /// Should be > 0f
-        /// </summary>
-        float timeHorizon { get; set; }
-        /// <summary>
-        /// Used to modulate distance checks toward Obstacles within the simulation.
-        /// Picture this property as an 'anticipation' capability toward other obstacles.
-        /// The impact of that value on the simulation is highly dependent on the surroundings of an agent.
-        /// Should be > 0f
-        /// </summary>
-        float timeHorizonObst { get; set; }
-
-        /// <summary>
-        /// Layers on which this agent is physically present, and thus will affect
-        /// other agents navigation.
-        /// </summary>
-        ORCALayer layerOccupation { get; set; }
-        /// <summary>
-        /// Ignored layers while resolving the simulation.
-        /// </summary>
-        ORCALayer layerIgnore { get; set; }
-        /// <summary>
-        /// Whether this agent's navigation is controlled by the simulation.
-        /// This property has precedence over layers.
-        /// </summary>
-        bool navigationEnabled { get; set; }
-        /// <summary>
-        /// Whether this agent's collision is enabled.
-        /// This property has precedence over layers.
-        /// </summary>
-        bool collisionEnabled { get; set; }
+        public static bool operator ==(AgentId a, AgentId b) { return a.Equals(b); }
+        public static bool operator !=(AgentId a, AgentId b) { return !a.Equals(b); }
 
     }
 
-    public class Agent : Vertex, IAgent
+    /// <summary>
+    /// How an agent occupies space and avoids others. Start from <see cref="Default"/> rather than from an empty one.
+    /// </summary>
+    [Serializable]
+    public struct AgentSettings
     {
 
-        /// 
-        /// Fields
-        /// 
-
-        protected internal float3 m_prefVelocity = float3(0f);
-        protected internal float3 m_velocity { get; set; } = float3(0f);
-
-        protected internal float m_height = 0.5f;
-        protected internal float m_radius = 0.5f;
-        protected internal float m_radiusObst = 0.5f;
-        protected internal float m_maxSpeed = 20.0f;
-
-        protected internal int m_maxNeighbors = 15;
-        protected internal float m_neighborDist = 20.0f;
-        protected internal float m_neighborElev = 0.5f;
-
-        protected internal float m_timeHorizon = 15.0f;
-        protected internal float m_timeHorizonObst = 1.2f;
-
-        protected internal ORCALayer m_layerOccupation = ORCALayer.ANY;
-        protected internal ORCALayer m_layerIgnore = ORCALayer.NONE;
-        protected internal bool m_navigationEnabled = true;
-        protected internal bool m_collisionEnabled = true;
-
-        /// 
-        /// Properties
-        /// 
-
-        /// <summary>
-        /// Preferred velocity of the agent.
-        /// This is the 'ideal', desired velocity.
-        /// Note : The agent velocity is multiplied by the simulation's timestep.
-        /// </summary>
-        public float3 prefVelocity
-        {
-            get { return m_prefVelocity; }
-            set { m_prefVelocity = value; }
-        }
-        /// <summary>
-        /// Simulated, collision-free velocity.
-        /// </summary>
-        public float3 velocity
-        {
-            get { return m_velocity; }
-            set { m_velocity = value; }
-        }
-
-        /// <summary>
-        /// Height of the agent.
-        /// </summary>
-        public float height
-        {
-            get { return m_height; }
-            set { m_height = value; }
-        }
         /// <summary>
         /// Radius of the agent when resolving agent-agent collisions.
         /// </summary>
-        public float radius
-        {
-            get { return m_radius; }
-            set { m_radius = value; }
-        }
+        public float radius;
         /// <summary>
         /// Radius of the agent when resolving agent-obstacle collisions.
         /// </summary>
-        public float radiusObst
-        {
-            get { return m_radiusObst; }
-            set { m_radiusObst = value; }
-        }
+        public float radiusObst;
+        /// <summary>
+        /// Height of the agent, starting from its elevation.
+        /// </summary>
+        public float height;
         /// <summary>
         /// Maximum allowed speed of the agent.
-        /// This is used to avoid deadlock situation where a slight
-        /// boost in velocity could help solve more complex scenarios.
+        /// Leave some room above its preferred speed: a slight boost in velocity helps solving deadlocks.
         /// </summary>
-        public float maxSpeed
-        {
-            get { return m_maxSpeed; }
-            set { m_maxSpeed = value; }
-        }
+        public float maxSpeed;
 
         /// <summary>
-        /// Maxmimum number of neighbors this agent accounts for in the simulation
+        /// Maximum number of neighbors this agent accounts for, closest first.
         /// </summary>
-        public int maxNeighbors
-        {
-            get { return m_maxNeighbors; }
-            set { m_maxNeighbors = value; }
-        }
+        public int maxNeighbors;
         /// <summary>
-        /// Maximum distance at which this agent consider avoiding other agents
+        /// Maximum distance at which this agent considers avoiding other agents.
         /// </summary>
-        public float neighborDist
-        {
-            get { return m_neighborDist; }
-            set { m_neighborDist = value; }
-        }
-        [System.Obsolete("neighborElevation is ignored by the simulation")]
-        public float neighborElevation
-        {
-            get { return m_neighborElev; }
-            set { m_neighborElev = value; }
-        }
-        /// <summary>
-        /// Used to modulate distance checks toward other Agents within the simulation.
-        /// </summary>
-        public float timeHorizon
-        {
-            get { return m_timeHorizon; }
-            set { m_timeHorizon = value; }
-        }
-        /// <summary>
-        /// Used to modulate distance checks toward Obstacles within the simulation.
-        /// </summary>
-        public float timeHorizonObst
-        {
-            get { return m_timeHorizonObst; }
-            set { m_timeHorizonObst = value; }
-        }
+        public float neighborDist;
 
         /// <summary>
-        /// Layers on which this agent is physically present, and thus will affect
-        /// other agents navigation.
+        /// How long in advance, in seconds, this agent reacts to other agents.
+        /// Higher values give smoother but more timid agents. Should be > 0.
         /// </summary>
-        public ORCALayer layerOccupation
-        {
-            get { return m_layerOccupation; }
-            set { m_layerOccupation = value; }
-        }
+        public float timeHorizon;
         /// <summary>
-        /// Ignored layers while resolving the simulation.
+        /// How long in advance, in seconds, this agent reacts to obstacles. Should be > 0.
         /// </summary>
-        public ORCALayer layerIgnore
-        {
-            get { return m_layerIgnore; }
-            set { m_layerIgnore = value; }
-        }
+        public float timeHorizonObst;
+
         /// <summary>
-        /// Whether this agent's navigation is controlled by the simulation.
-        /// This property has precedence over layers.
+        /// Layers on which this agent is physically present, and thus affects the navigation of other agents.
         /// </summary>
-        public bool navigationEnabled
-        {
-            get { return m_navigationEnabled; }
-            set { m_navigationEnabled = value; }
-        }
+        public ORCALayer layerOccupation;
         /// <summary>
-        /// Whether this agent's collision is enabled.
-        /// This property has precedence over layers.
+        /// Layers this agent ignores.
         /// </summary>
-        public bool collisionEnabled
+        public ORCALayer layerIgnore;
+
+        /// <summary>
+        /// Whether the simulation moves this agent. When false its position and velocity are yours to update,
+        /// and others still avoid it.
+        /// </summary>
+        public bool navigationEnabled;
+        /// <summary>
+        /// Whether other agents and raycasts see this agent at all. Has precedence over layers.
+        /// </summary>
+        public bool collisionEnabled;
+
+        public static AgentSettings Default => new AgentSettings
         {
-            get { return m_collisionEnabled; }
-            set { m_collisionEnabled = value; }
-        }
+            radius = 0.5f,
+            radiusObst = 0.5f,
+            height = 0.5f,
+            maxSpeed = 20f,
+            maxNeighbors = 15,
+            neighborDist = 20f,
+            timeHorizon = 15f,
+            timeHorizonObst = 1.2f,
+            layerOccupation = ORCALayer.ANY,
+            layerIgnore = ORCALayer.NONE,
+            navigationEnabled = true,
+            collisionEnabled = true
+        };
+
     }
 
 }

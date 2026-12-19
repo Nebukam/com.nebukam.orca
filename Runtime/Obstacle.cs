@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2021 Timothé Lapetite - nebukam@gmail.com
+// Copyright (c) 2021 Timothé Lapetite - nebukam@gmail.com
 // 
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -18,80 +18,79 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using Nebukam.Common;
+using System;
 
 namespace Nebukam.ORCA
 {
 
     /// <summary>
-    /// Obstacle definition within an ORCA simulation.
-    /// An Obstacle can be seen as an either open or closed polyline : it is a list of linked points in space
+    /// Handle to an obstacle, valid until that obstacle is removed.
+    /// The default value never refers to an obstacle.
     /// </summary>
-    public class Obstacle : PolyLine<ObstacleVertex>, IRequireInit
+    public readonly struct ObstacleId : IEquatable<ObstacleId>
     {
 
-        protected internal ORCALayer m_layerOccupation = ORCALayer.ANY;
-        protected internal bool m_collisionEnabled = true;
-        protected internal float m_thickness = 0.0f;
-        protected internal float m_height = 1.0f;
-        protected internal float m_baseline = 0.0f;
-        protected internal bool m_edge = false;
+        internal readonly int index;
+        internal readonly int version;
 
-        /// <summary>
-        /// Which layer this Obstacle occupies within the simulation.
-        /// This define whether an Agent will account for this obstacle or not based on its own layerOccupation.
-        /// </summary>
-        public ORCALayer layerOccupation { get { return m_layerOccupation; } set { m_layerOccupation = value; } }
-        /// <summary>
-        /// Whether the collision is enabled or not for this Obstacle.
-        /// If True, the agents will avoid it, otherwise ignore it.
-        /// </summary>
-        public bool collisionEnabled { get { return m_collisionEnabled; } set { m_collisionEnabled = value; } }
-        /// <summary>
-        /// The thickness of the obstacle' line, in both directions.
-        /// </summary>
-        public float thickness { get { return m_thickness; } set { m_thickness = value; } }
-        /// <summary>
-        /// The height of the obstacle. Used by the simulation to check whether an Agent would collide with that obstacle or not based
-        /// on both the Obstacle & Agent baseline & height.
-        /// </summary>
-        public float height { get { return m_height; } set { m_height = value; } }
-        /// <summary>
-        /// The vertical position of the Obstacle (Z if in XY plane, otherwise Y)
-        /// </summary>
-        public float baseline { get { return m_baseline; } set { m_baseline = value; } }
-        /// <summary>
-        /// If true, reat obstacle as an open group of line instead of a closed polygon
-        /// </summary>
-        public bool edge { get { return m_edge; } set { m_edge = value; } }
-
-
-        public ObstacleInfos infos
+        internal ObstacleId(int index, int version)
         {
-            get
-            {
-                return new ObstacleInfos()
-                {
-                    length = Count,
-                    layerOccupation = m_layerOccupation,
-                    collisionEnabled = m_collisionEnabled,
-                    edge = m_collisionEnabled,
-                    thickness = m_thickness,
-                    baseline = m_baseline,
-                    height = m_height
-                };
-            }
+            this.index = index;
+            this.version = version;
         }
 
-        public virtual void Init()
+        public bool Equals(ObstacleId other) { return index == other.index && version == other.version; }
+        public override bool Equals(object obj) { return obj is ObstacleId other && Equals(other); }
+        public override int GetHashCode() { return unchecked(index * 397 ^ version); }
+        public override string ToString() { return version == 0 ? "Obstacle(none)" : $"Obstacle({index}:{version})"; }
+
+        public static bool operator ==(ObstacleId a, ObstacleId b) { return a.Equals(b); }
+        public static bool operator !=(ObstacleId a, ObstacleId b) { return !a.Equals(b); }
+
+    }
+
+    /// <summary>
+    /// What an obstacle is made of, besides its points. Start from <see cref="Default"/> rather than from an empty one.
+    /// </summary>
+    [Serializable]
+    public struct ObstacleSettings
+    {
+
+        /// <summary>
+        /// Layers this obstacle occupies. Agents and raycasts ignoring all of them go through.
+        /// </summary>
+        public ORCALayer layerOccupation;
+        /// <summary>
+        /// Whether agents and raycasts see this obstacle at all. Has precedence over layers.
+        /// </summary>
+        public bool collisionEnabled;
+        /// <summary>
+        /// Distance agents keep from the line, in addition to their own radius.
+        /// </summary>
+        public float thickness;
+        /// <summary>
+        /// Height of the obstacle, starting from its baseline.
+        /// </summary>
+        public float height;
+        /// <summary>
+        /// Elevation of the obstacle: Z on the XY plane, Y on the XZ plane.
+        /// The elevation of the points themselves is ignored.
+        /// </summary>
+        public float baseline;
+        /// <summary>
+        /// When true the points are an open path instead of a closed polygon: the last one isn't linked back to the first.
+        /// </summary>
+        public bool edge;
+
+        public static ObstacleSettings Default => new ObstacleSettings
         {
-            m_layerOccupation = ORCALayer.ANY;
-            m_collisionEnabled = true;
-            m_thickness = 0.0f;
-            m_height = 1.0f;
-            m_baseline = 0.0f;
-            m_edge = false;
-        }
+            layerOccupation = ORCALayer.ANY,
+            collisionEnabled = true,
+            thickness = 0f,
+            height = 1f,
+            baseline = 0f,
+            edge = false
+        };
 
     }
 

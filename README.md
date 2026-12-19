@@ -1,152 +1,188 @@
-![preview](https://img.shields.io/badge/-stable-darkgreen.svg)
-![version](https://img.shields.io/badge/dynamic/json?color=blue&label=version&query=version&url=https%3A%2F%2Fraw.githubusercontent.com%2FNebukam%2Fcom.nebukam.orca%2Fmaster%2Fpackage.json)
-![in development](https://img.shields.io/badge/license-MIT-black.svg)
-[![doc](https://img.shields.io/badge/documentation-darkgreen.svg)](https://nebukam.github.io/docs/unity/com.nebukam.orca/)
-![in development](https://img.shields.io/badge/Unity-2023.2.3f1-black.svg)
+![version](https://img.shields.io/badge/dynamic/json?color=blue&label=version&query=version&url=https%3A%2F%2Fraw.githubusercontent.com%2FNebukam%2Fcom.nebukam.orca%2Fmain%2Fpackage.json)
+![license](https://img.shields.io/badge/license-MIT-black.svg)
+![unity](https://img.shields.io/badge/Unity-6-black.svg)
+[![doc](https://img.shields.io/badge/documentation-darkgreen.svg)](https://github.com/Nebukam/com.nebukam.orca/wiki)
 
 # N:ORCA
-#### Optimal Reciprocal Collision Avoidance for Unity 
+#### Optimal Reciprocal Collision Avoidance for Unity
 
-N:ORCA is a Library to add _local collision avoidance_ to your Unity projects. It allows you to create simulations in which you register agents that move toward a goal and avoid each other smoothly without the need for any physic.
+N:ORCA adds _local collision avoidance_ to your Unity projects. You create a simulation, tell each agent where it would like to go, and they smoothly avoid each other as well as obstacles, without any collider nor physics.
 
-> **NOTE:**  This package only include the core code of the simulation.
-Check [**N:Beacon.ORCA**](https://github.com/Nebukam/com.nebukam.beacon-orca.git) for a user-friendly, out-of-the-box implementation.
+It is not a pathfinding solution on its own: it takes care of what is right in front of agents, and works best along with something that tells them where to go, such as A* or vector fields.
 
-### Features
-N:ORCA is currently in development, and while the repo is available to use and download, there is no documentation yet. It supports moving agents, static agents (dynamic, circle-shaped obstacles), as well as polygonal obstacles. **Simulation is implemented using Unity's Job System & Burst**, meaning it's relatively fast.
-The simulation occurs on a planar coordinate system (by default XY), though it can be used for 3D projects (XZ) as well.
+- **Fast**: multithreaded, with the job system & Burst. [10,000 agents take about a third of a millisecond](#performance), and nothing from the main thread.
+- **2D & 3D friendly**: agents move on either the XY or the XZ plane.
+- **Elevation**: agents and obstacles that aren't at the same height ignore each other.
+- **Obstacles** of any shape, that can be moved and reshaped at any time.
+- **Layers**, to choose who avoids what.
+- **Raycasts** against agents and obstacles.
 
-Notable features :
-- Multithreaded
-- 2D & 3D friendly (XY or XZ simulation planes)
-- Include & exclude collision using a layer system
-- Height & vertical sorting/exclusion (XY:Z or XZ:Y)
-- Dynamic & Static obstacles 
-- Raycasting
+This page is the short version. The [**documentation**](https://github.com/Nebukam/com.nebukam.orca/wiki) has everything else: what each setting does and how to choose its value, diagrams, complete examples, and what to check when something looks off.
 
-### High level concept
-The basic principles are similar to classic physics approach, where entities are registered to a simulation as either static (obstacles) or dynamic (agents). The simulation is updated each frame with a specified timestep, and dynamic agents are updated accordingly.
+## Installation
 
-Be aware this is not a pathfinding solution on its own, and will yield best results when combined with either A* Pathfinding or Vector Fields.
-
----
-## Hows
-
-- Check out this git' [Wiki](https://github.com/Nebukam/com.nebukam.orca/wiki) to get started!
-
----
-### Installation
-> To be used with [Unity's Package Manager](https://docs.unity3d.com/Manual/upm-ui-giturl.html).  
-> ⚠ [Git Dependency Resolver For Unity](https://github.com/mob-sakai/GitDependencyResolverForUnity) must be installed *before* in order to fetch nested git dependencies. (See the [Installation troubleshooting](#installation-troubleshooting) if you encounter issues).  
-
-See [Unity's Package Manager : Getting Started](https://docs.unity3d.com/Manual/upm-parts.html)
-
-### Quick Start
-
-The most straightforward way to setup and use ORCA is by using a ```ORCABundle<T>``` object :
-
-```CSharp
-
-    using Nebukam.ORCA;
-    using Unity.Mathematics;
-
-    ...
-
-    // Create the "bundle" object, containing all 
-    // necessary components for the simulation to run.
-    ORCABundle<Agent> bundle = new ORCABundle<Agent>();
-    bundle.plane = AxisPair.XY;
-
-    // Add an agent
-    Agent myFirstAgent = bundle.agents.Add(float3(0f));
-    // Set its preferred velocity
-    myFirstAgent.prefVelocity = float3(1f,1f,0f);
-
-    ...
-
-    void Update(){
-
-        // Complete the simulation job only if the handle is flagged as completed.
-        if(bundle.orca.TryComplete())
-        {
-            // Simulation step completed.
-            myFirstAgent.velocity // -> simulated agent velocity
-            myFirstAgent.position // -> simulated agent position
-
-            bundle.orca.Schedule(Time.deltaTime);
-            
-        }else{
-            // Keep the job updated with current delta time
-            // ensuring we are framerate-agnostic
-            bundle.orca.Schedule(Time.deltaTime);
-        }
-
-        
-
-    }
-    
+Requires Unity 6. Open _Window > Package Management > Package Manager_ (_Window > Package Manager_ in Unity 6.0), choose _+ > Install package from git URL_ and paste:
 
 ```
+https://github.com/Nebukam/com.nebukam.orca.git
+```
 
+That's it, there is nothing else to install. [Samples](#samples) can be imported from the same window. If something goes wrong, see [Troubleshooting](https://github.com/Nebukam/com.nebukam.orca/wiki/Installation#troubleshooting).
 
-### Scene setup
-#### Sample: Setup
-The package include a Setup sample showing how to use the library. Note that it does not use models, and instead draw debug visualization in the Editor window.
+> Coming from version 1? See [Upgrading from v1](#upgrading-from-v1). It is still there, on the [archive/v1](https://github.com/Nebukam/com.nebukam.orca/tree/archive/v1) branch: add `#1.1.9` to the URL to keep using it.
 
-#### Infos
+## Quick start
 
-- Favor limited amount of obstacles with lots of segments over large amount of obstacles with few segments.
-- Avoid concave obstacles with acute angles. (Concave obstacles are OK otherwise)
-- Intersecting & crossing segments in a same obstacle will cause undesired behaviors. (Overlapping different obstacles is OK.)
-- **A dynamic obstacle is considered 'dynamic' because it lives in a stack that is recomputed _each cycle_**, compared to 'static' ones (e.g. undestructible, unmovable) which are computed at the beginning of the simulation only (as well as when new obstacles are added to the obstacle group). Although static obstacles can be recomputed at will, not doing so is much more efficient. As such, dynamic obstacles are not _physical_ obstacles. Moving such obstacles may cause inter-penetration with agents. If you are looking for "push" behavior, use an Agent with ```navigationEnabled = false;``` instead.
+```CSharp
+using Nebukam.ORCA;
+using UnityEngine;
 
-- Current raycasting implementation is slow, and asynchronous (it is processed right after agents simulation) -- if you are using Unity's colliders in your project, you will likely get better performance out of Unity's Physic raycast.
+public class MyCrowd : MonoBehaviour
+{
+    public Transform[] characters;
+    public Transform target;
 
----
-## Dependencies
-- **Unity.Burst 1.7.4** [com.unity.burst]()
-- **Unity.Collections 1.3.1** [com.unity.collections]()
-- **Unity.Mathematics 1.1.0** -- [com.unity.mathematics](https://github.com/Unity-Technologies/Unity.Mathematics)
-- **N:Common** -- [com.nebukam.common](https://github.com/Nebukam/com.nebukam.common.git)
-- **N:JobAssist** -- [com.nebukam.job-assist](https://github.com/Nebukam/com.nebukam.job-assist.git)
+    ORCASimulation m_simulation;
+    AgentId[] m_agents;
 
+    void OnEnable()
+    {
+        // 3D, characters walk on the XZ plane.
+        m_simulation = new ORCASimulation(AxisPair.XZ);
 
+        AgentSettings settings = AgentSettings.Default;
+        settings.radius = 0.4f;
+        settings.maxSpeed = 4f;
 
----
+        m_agents = new AgentId[characters.Length];
+        for (int i = 0; i < characters.Length; i++)
+            m_agents[i] = m_simulation.AddAgent(characters[i].position, settings);
+    }
+
+    void Update()
+    {
+        // Wait for the step started during the previous frame, if it isn't over already.
+        m_simulation.Complete();
+
+        for (int i = 0; i < characters.Length; i++)
+        {
+            characters[i].position = m_simulation.GetPosition(m_agents[i]);
+
+            // Where it would go if it was alone.
+            Vector3 toTarget = target.position - characters[i].position;
+            m_simulation.SetPrefVelocity(m_agents[i], Vector3.ClampMagnitude(toTarget, 3f));
+        }
+
+        // Start the next one, in the background.
+        m_simulation.Schedule(Time.deltaTime);
+    }
+
+    void OnDisable() => m_simulation.Dispose();
+}
+```
+
+Agents can be added, removed and modified at any time. If a step is running, the simulation waits for it first: for the best performance, do it between `Complete` and `Schedule`.
+
+[Getting Started](https://github.com/Nebukam/com.nebukam.orca/wiki/Getting-Started) goes through all that step by step, along with the other ways of running a simulation. The default settings are seldom the ones you need, here is [what they do and what to start with](https://github.com/Nebukam/com.nebukam.orca/wiki/Agent#settings).
+
+### From jobs
+
+The methods above go through the main thread, one agent at a time. With thousands of them, work on the arrays of the simulation from your own jobs instead. An agent is at `AgentId.index`, and stays there until it is removed.
+
+```CSharp
+JobHandle steering = new MySteeringJob
+{
+    positions = simulation.positions,
+    prefVelocities = simulation.prefVelocities
+}.Schedule(simulation.positions.Length, 256);
+
+JobHandle step = simulation.Schedule(Time.deltaTime, steering);
+
+JobHandle rendering = new MyRenderingJob { positions = simulation.positions }.Schedule(transforms, step);
+```
+
+See the _Crowd_ sample for a complete example, and [Using Jobs](https://github.com/Nebukam/com.nebukam.orca/wiki/Using-Jobs) for what to look out for, such as agents being added and removed.
+
+## Obstacles
+
+```CSharp
+// A solid polygon: points go counter-clockwise, seen from above.
+ObstacleId crate = simulation.AddObstacle(points);
+
+// Something that moves often.
+ObstacleId door = simulation.AddObstacle(points, isDynamic: true);
+simulation.SetObstaclePoints(door, newPoints);
+```
+
+- **Two points** make a wall that works from both sides.
+- **Clockwise** polygons are inside out: agents can't leave them. Use it for the limits of an area.
+- With `ObstacleSettings.edge`, points are an **open path** instead of a closed polygon. It only blocks agents coming from its right.
+- Avoid acute angles in concave polygons, as well as polygons crossing themselves. It's fine if different obstacles overlap.
+- Agents see where obstacles are, not where they are going: they don't get out of the way of one that moves, however slow it is. For something they should make way for, like a vehicle, use an agent with `navigationEnabled = false` and update its position & velocity yourself. The _Moving Obstacles_ sample has both.
+
+See [Obstacles](https://github.com/Nebukam/com.nebukam.orca/wiki/Obstacle) for diagrams of all that, and for the settings they have.
+
+## Raycasts
+
+```CSharp
+var rays = new NativeArray<ORCARaycast>(1, Allocator.Persistent);
+var hits = new NativeArray<ORCARaycastHit>(1, Allocator.Persistent);
+
+rays[0] = new ORCARaycast(origin, direction, distance);
+simulation.ScheduleRaycasts(rays, hits);
+simulation.Complete();
+
+if (hits[0].hitAgent) { Debug.Log($"{hits[0].agent} at {hits[0].agentPoint}"); }
+```
+
+See [Raycasts](https://github.com/Nebukam/com.nebukam.orca/wiki/Raycast) for what rays report exactly, and why they may not hit anything.
+
+## Samples
+
+Import them from the _Samples_ tab of the package, in the Package Manager, then open their scene and press Play. They work with the built-in render pipeline as well as with URP.
+
+| | |
+| :--- | :--- |
+| **Getting Started** | Characters following a target around walls. There is one agent for each of them, and everything is done from `Update`: start with this one. |
+| **Ring** | 2D agents on a circle, all going to the opposite side at the same time. |
+| **Moving Obstacles** | Two crowds going through a sliding gate, which is an obstacle, and getting out of the way of rolling boulders, which are agents. |
+| **Raycasts** | What an agent sees around it, among walls and other agents, with hundreds of rays per frame. |
+| **Crowd** | 10,000 agents steered, simulated and rendered from jobs. |
+
+## Performance
+
+Duration of a step, in a packed crowd where each agent avoids 15 others, in a build running on a Ryzen 9 9950X3D:
+
+| | v1 | v2 | v2, 8 threads |
+| :--- | ---: | ---: | ---: |
+| 1,000 agents | 0.24 ms | 0.08 ms | 0.09 ms |
+| 10,000 agents | 1.97 ms | 0.33 ms | 0.69 ms |
+| 50,000 agents | 11.5 ms | 1.44 ms | 3.5 ms |
+| _main thread_, 50,000 agents | 5.9 ms | 0.02 ms | 0.02 ms |
+
+What matters the most is `maxNeighbors`, then how far agents look: `neighborDist`, and `timeHorizonObst * maxSpeed` for obstacles.
+
+## Upgrading from v1
+
+Version 2 is a rewrite. Other N:Packages aren't needed anymore, agents became handles on data owned by the simulation, and there is a single object to deal with:
+
+| v1 | v2 |
+| :--- | :--- |
+| `new ORCABundle<Agent>()`, or `new ORCA()` with its groups | `new ORCASimulation(plane)` |
+| `agents.Add(position)`, `bundle.NewAgent(position)` | `AddAgent(position, settings)`, returns an `AgentId` |
+| `agent.Release()` | `RemoveAgent(id)` |
+| `agent.pos`, `agent.velocity`, `agent.prefVelocity` | `GetPosition(id)`, `SetPosition(id, value)`..., or the `positions` array... |
+| `agent.radius`, `agent.maxSpeed`... | The same fields in `AgentSettings` |
+| `staticObstacles.Add(points)` | `AddObstacle(points)` |
+| `dynamicObstacles.Add(points)` | `AddObstacle(points, isDynamic: true)` |
+| `obstacle.Offset(offset)` | `SetObstaclePoints(id, points)` |
+| `obstacle.thickness`, `obstacle.edge`... | The same fields in `ObstacleSettings` |
+| `raycasts.Add(origin, direction, distance)` | `ScheduleRaycasts(rays, hits)` |
+| `bundle.orca.Schedule(dt)`, `TryComplete()`, `Complete()`, `Run(dt)` | The same methods on the simulation |
+| `bundle.Dispose()`, `orca.DisposeAll()` | `Dispose()` |
+
+Agents among themselves behave exactly the same. Things are different around obstacles, as v1 had several issues there: see the [changelog](CHANGELOG.md).
+
 ## Credits
 
-While the core calculations & equations are heavily tweaked, they are based on the famous [RVO2 Library](http://gamma.cs.unc.edu/RVO2/).
-
----
----
-## N:Packages for Unity
-
-| Package | Infos |
-| :---| :---|
-|**_Standalone_**|
-|[com.nebukam.easing](https://github.com/Nebukam/com.nebukam.easing.git)|**N:Easing** provide barebone, garbage-free easing & tweening utilities.|
-|[com.nebukam.signals](https://github.com/Nebukam/com.nebukam.signals.git)|**N:Signals** is a lightweight, event-like signal/slot lib.|
-|**_General purpose_**|
-|[com.nebukam.common](https://github.com/Nebukam/com.nebukam.common.git)|**N:Common** are shared resources for non-standalone N:Packages|
-|[com.nebukam.job-assist](https://github.com/Nebukam/com.nebukam.job-assist.git)|**N:JobAssist** is a lightweight lib to manage Jobs & their resources.|
-|[com.nebukam.slate](https://github.com/Nebukam/com.nebukam.slate.git)|**N:Slate** is a barebone set of utilities to manipulate graphs (node & their connections).|
-|[com.nebukam.v-field](https://github.com/Nebukam/com.nebukam.v-field.git)|**N:V-Field** is a barebone lib to work vector fields|
-|[com.nebukam.geom](https://github.com/Nebukam/com.nebukam.geom.git)|**N:Geom** is a procedural geometry toolkit.|
-|[com.nebukam.splines](https://github.com/Nebukam/com.nebukam.splines.git)|**N:Splines** is a procedural geometry toolkit focused on splines & paths.|
-|[com.nebukam.ffd](https://github.com/Nebukam/com.nebukam.ffd.git)|**N:FFD** is a lightweight set of utilities to create free-form deformation envelopes.|
-|**_Procgen_**|
-|[com.nebukam.wfc](https://github.com/Nebukam/com.nebukam.wfc.git)|**N:WFC** is a spinoff on the popular Wave Function Collapse algorithm.|
-|**_Navigation_**|
-|[com.nebukam.orca](https://github.com/Nebukam/com.nebukam.orca.git)|**N:ORCA** is a feature-rich Optimal Reciprocal Collision Avoidance lib|
-|[com.nebukam.beacon](https://github.com/Nebukam/com.nebukam.beacon.git)|**N:Beacon** is a modular navigation solution|
-|[com.nebukam.beacon-orca](https://github.com/Nebukam/com.nebukam.beacon-orca.git)|**N:Beacon** module providing a user-friendly **N:ORCA** implementation.|
-|[com.nebukam.beacon-v-field](https://github.com/Nebukam/com.nebukam.beacon-v-field.git)|**N:Beacon** module providing a user-friendly **N:V-Field** implementation.|
-
----
-## Installation Troubleshooting
-
-After installing this package, Unity may complain about missing namespace references error (effectively located in dependencies). What [Git Dependency Resolver For Unity](https://github.com/mob-sakai/GitDependencyResolverForUnity) does, instead of editing your project's package.json, is create local copies of the git repo *effectively acting as custom local packages*.
-Hence, if you encounter issues, try the following:
-- In the project explorer, do a ```Reimport All``` on the **Packages** folder (located at the same level as **Assets** & **Favorites**). This should do the trick.
-- Delete Library/ScriptAssemblies from you project, then ```Reimport All```.
-- Check the [Resolver usage for users](https://github.com/mob-sakai/GitDependencyResolverForUnity#usage)
+The core calculations & equations are the ones of the [RVO2 Library](http://gamma.cs.unc.edu/RVO2/).

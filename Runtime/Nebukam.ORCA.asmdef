@@ -1,12 +1,10 @@
 {
     "name": "Nebukam.ORCA",
+    "rootNamespace": "Nebukam.ORCA",
     "references": [
         "Unity.Burst",
         "Unity.Collections",
-        "Unity.Jobs",
-        "Unity.Mathematics",
-        "Nebukam.Common",
-        "Nebukam.JobAssist"
+        "Unity.Mathematics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -15,5 +13,6 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": []
+    "versionDefines": [],
+    "noEngineReferences": false
 }

@@ -1,14 +1,17 @@
 {
   "name": "com.nebukam.orca",
-  "version": "1.1.9",
+  "version": "2.0.0",
   "displayName": "N:ORCA",
-  "description": "Optimal Reciprocal Collision Avoidance",
-  "unity": "2022.1",
-  "unityRelease": "0f1",
-  "documentationUrl":"https://github.com/Nebukam/com.nebukam.orca/wiki",
+  "description": "Optimal Reciprocal Collision Avoidance: agents smoothly avoid each other as well as obstacles, without any collider nor physics. Multithreaded with the job system & Burst.",
+  "unity": "6000.0",
+  "documentationUrl": "https://github.com/Nebukam/com.nebukam.orca#readme",
+  "changelogUrl": "https://github.com/Nebukam/com.nebukam.orca/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Nebukam/com.nebukam.orca/blob/main/LICENSE.md",
+  "license": "MIT",
   "keywords": [
     "ORCA",
     "RVO",
+    "crowd",
     "pathfinding",
     "navigation",
     "avoidance",
@@ -22,29 +25,34 @@
   },
   "dependencies": {
     "com.unity.burst": "1.8.17",
-    "com.unity.collections": "1.3.1",
-    "com.unity.jobs": "0.70.0-preview.7",
-    "com.unity.mathematics": "1.3.1"
-  },
-  "gitDependencies": {
-    "com.nebukam.common": "https://github.com/Nebukam/com.nebukam.common.git#0.1.7",
-    "com.nebukam.job-assist": "https://github.com/Nebukam/com.nebukam.job-assist.git#1.1.6"
+    "com.unity.collections": "2.5.1",
+    "com.unity.mathematics": "1.3.2"
   },
   "samples": [
     {
-      "displayName": "Setup Example (flock)",
-      "description": "An example setup. See in editor view, not game view.",
-      "path": "Samples~/Setup"
+      "displayName": "Getting Started",
+      "description": "Characters following a target around walls, one agent for each of them. The simplest way to use a simulation.",
+      "path": "Samples~/GettingStarted"
     },
-	{
-      "displayName": "Setup Example (Ring)",
-      "description": "An example setup. See in editor view, not game view.",
-      "path": "Samples~/SetupRing"
+    {
+      "displayName": "Ring",
+      "description": "2D agents on a circle, all going to the opposite side at the same time.",
+      "path": "Samples~/Ring"
     },
-	{
-      "displayName": "Demos",
-      "description": "Small demos setups used for documentation. See in editor view, not game view.",
-      "path": "Samples~/Demos"
+    {
+      "displayName": "Moving Obstacles",
+      "description": "Two crowds going through a sliding gate, and getting out of the way of rolling boulders.",
+      "path": "Samples~/MovingObstacles"
+    },
+    {
+      "displayName": "Raycasts",
+      "description": "What a 2D agent sees around it, among walls and other agents, with hundreds of rays per frame.",
+      "path": "Samples~/Raycasts"
+    },
+    {
+      "displayName": "Crowd",
+      "description": "Thousands of agents among pillars, steered, simulated and rendered from jobs.",
+      "path": "Samples~/Crowd"
     }
   ]
 }
