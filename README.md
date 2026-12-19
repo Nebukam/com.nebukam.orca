@@ -8,7 +8,7 @@
 
 N:ORCA adds _local collision avoidance_ to your Unity projects. You create a simulation, tell each agent where it would like to go, and they smoothly avoid each other as well as obstacles, without any collider nor physics.
 
-<img width="1920" height="720" alt="image" src="https://github.com/user-attachments/assets/400e494b-4574-49c6-8476-ab3fc4c95d5e" />  
+<a href="https://youtu.be/bi5MaKt6pV4"><img width="1920" height="720" alt="image" src="https://github.com/user-attachments/assets/400e494b-4574-49c6-8476-ab3fc4c95d5e" /></a>  
 
 
 It is not a pathfinding solution on its own: it takes care of what is right in front of agents, and works best along with something that tells them where to go, such as A* or vector fields.
