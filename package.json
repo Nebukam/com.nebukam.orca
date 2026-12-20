@@ -1,6 +1,6 @@
 {
   "name": "com.nebukam.orca",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "displayName": "N:ORCA",
   "description": "Optimal Reciprocal Collision Avoidance: agents smoothly avoid each other as well as obstacles, without any collider nor physics. Multithreaded with the job system & Burst.",
   "unity": "6000.0",

@@ -245,6 +245,11 @@ namespace Nebukam.ORCA.Tests
             Assert.That(Walk(from, to, agent).y, Is.LessThan(0f));
             agent.layerIgnore = ORCALayer.L3;
             Assert.That(Walk(from, to, agent).y, Is.GreaterThan(3f), "on an ignored layer");
+
+            settings.layerOccupation = ~ORCALayer.L1;
+            simulation.SetObstacleSettings(wall, settings);
+            agent.layerIgnore = ORCALayer.ANY;
+            Assert.That(Walk(from, to, agent).y, Is.GreaterThan(3f), "every layer is ignored, there is none besides them");
         }
 
         #endregion

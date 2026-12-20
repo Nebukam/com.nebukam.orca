@@ -58,6 +58,22 @@ namespace Nebukam.ORCA
         public uint layers;
         public int slot;
         public bool convexA, convexB;
+
+        /// <summary>
+        /// Whether an agent aware of these layers would collide with this segment, if it was on it.
+        /// </summary>
+        public bool IsInTheWayOf(in AgentBody body, uint layers)
+        {
+            return Geometry.IsInTheWay(this.layers, bottom, top, layers, body.bottom, body.top);
+        }
+
+        /// <summary>
+        /// Whether that ray would hit this segment, if it went through it.
+        /// </summary>
+        public bool IsInTheWayOf(in FlatRay ray)
+        {
+            return Geometry.IsInTheWay(layers, bottom, top, ray.layers, ray.elevation, ray.elevation);
+        }
     }
 
     /// <summary>
@@ -201,12 +217,18 @@ namespace Nebukam.ORCA
                         thickness = settings.thickness,
                         bottom = settings.baseline,
                         top = settings.baseline + settings.height,
-                        layers = (uint)settings.layerOccupation,
+                        layers = (uint)(settings.layerOccupation & ORCALayer.ANY),
                         slot = slot
                     });
 
                 }
 
+            }
+
+            struct Centers : IPoints
+            {
+                public NativeArray<ObstacleSegment> segments;
+                public float2 this[int index] => 0.5f * (segments[index].a + segments[index].b);
             }
 
             void Sort(NativeArray<ObstacleSegment> unsorted)
@@ -217,28 +239,8 @@ namespace Nebukam.ORCA
                     new NativeArray<ulong>(HilbertSort.BufferLength(count), Allocator.Temp, NativeArrayOptions.UninitializedMemory),
                     new NativeArray<ulong>(HilbertSort.BufferLength(count), Allocator.Temp, NativeArrayOptions.UninitializedMemory));
 
-                float2 low = float.MaxValue, high = float.MinValue;
-                for (int i = 0; i < count; i++)
-                {
-                    float2 center = 0.5f * (unsorted[i].a + unsorted[i].b);
-                    low = min(low, center);
-                    high = max(high, center);
-                }
-                sort.SetBounds(low, high);
-
-                for (int i = 0; i < count; i += 4)
-                {
-                    float4 x = 0f, y = 0f;
-                    for (int lane = 0; lane < 4 && i + lane < count; lane++)
-                    {
-                        float2 center = 0.5f * (unsorted[i + lane].a + unsorted[i + lane].b);
-                        x[lane] = center.x;
-                        y[lane] = center.y;
-                    }
-                    sort.SetFour(i, x, y);
-                }
-
-                sort.Run();
+                var centers = new Centers { segments = unsorted };
+                sort.Run(ref centers);
                 segments.ResizeUninitialized(count);
                 for (int i = 0; i < count; i++) { segments[i] = unsorted[sort[i]]; }
 

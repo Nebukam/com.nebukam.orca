@@ -74,7 +74,7 @@ namespace Nebukam.ORCA
 
         static float Range(in AgentSettings agent)
         {
-            return clamp(agent.timeHorizonObst * agent.maxSpeed + agent.radiusObst, 0f, 1e15f);
+            return clamp(agent.timeHorizonObst * agent.maxSpeed + agent.radiusObst, 0f, Box4.k_MaxRange);
         }
 
         /// <summary>
@@ -83,17 +83,12 @@ namespace Nebukam.ORCA
         public void MoveTo(int leaf, NativeArray<AgentSettings> settings)
         {
 
-            float2 low = Box4.k_Far, high = -Box4.k_Far;
             float range = 0f;
 
             int first = leaf * BoxTree.k_LeafSize, end = min(first + BoxTree.k_LeafSize, m_agents.count);
-            for (int index = first; index < end; index++)
-            {
-                float2 position = m_agents.bodies[index].position;
-                low = min(low, position);
-                high = max(high, position);
-                range = max(range, Range(settings[m_agents.slots[index]]));
-            }
+            for (int index = first; index < end; index++) { range = max(range, Range(settings[m_agents.slots[index]])); }
+
+            m_agents.GetLeafBounds(leaf, out float2 low, out float2 high);
 
             // A leaf can have agents that are nowhere near each other. Better look around each of them, then.
             m_isShared = all(high - low <= 4f * range);
@@ -117,7 +112,7 @@ namespace Nebukam.ORCA
             {
 
                 ref readonly ObstacleSegment segment = ref m_around.Ptr[i];
-                if ((segment.layers & layers) == 0 || body.top < segment.bottom || body.bottom > segment.top) { continue; }
+                if (!segment.IsInTheWayOf(body, layers)) { continue; }
 
                 // Agents can only see the right side.
                 if (Geometry.LeftOf(segment.a, segment.b, body.position) >= 0f) { continue; }

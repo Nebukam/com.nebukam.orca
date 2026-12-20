@@ -59,7 +59,7 @@ namespace Nebukam.ORCA
             {
 
                 var line = new FlatRay(
-                    plane.Flatten(ray.origin), direction, min(ray.distance, 1e15f), plane.Elevation(ray.origin), ~(uint)ray.layerIgnore, ray.twoSided);
+                    plane.Flatten(ray.origin), direction, min(ray.distance, Box4.k_MaxRange), plane.Elevation(ray.origin), ~(uint)ray.layerIgnore, ray.twoSided);
 
                 if ((ray.filter & RaycastFilter.AGENTS) != 0)
                 {
@@ -158,7 +158,7 @@ namespace Nebukam.ORCA
             {
 
                 AgentBody agent = m_agents.bodies[i];
-                if ((agent.layers & m_ray.layers) == 0 || m_ray.elevation < agent.bottom || m_ray.elevation > agent.top) { continue; }
+                if (!agent.IsInTheWayOf(m_ray)) { continue; }
 
                 // Where the ray is the closest to the center, then how far from there it goes through the surface.
                 float2 center = agent.position - m_ray.origin;
@@ -221,7 +221,7 @@ namespace Nebukam.ORCA
             {
 
                 ObstacleSegment segment = m_segments[i];
-                if ((segment.layers & m_ray.layers) == 0 || m_ray.elevation < segment.bottom || m_ray.elevation > segment.top) { continue; }
+                if (!segment.IsInTheWayOf(m_ray)) { continue; }
 
                 // Positive when coming from the right of the segment, the side agents can't walk through.
                 float2 ab = segment.b - segment.a, toA = segment.a - m_ray.origin;

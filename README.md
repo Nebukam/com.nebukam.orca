@@ -56,6 +56,7 @@ public class MyCrowd : MonoBehaviour
         AgentSettings settings = AgentSettings.Default;
         settings.radius = 0.4f;
         settings.maxSpeed = 4f;
+        settings.timeHorizon = 2f; // how long in advance they react to each other, in seconds
 
         m_agents = new AgentId[characters.Length];
         for (int i = 0; i < characters.Length; i++)
@@ -199,7 +200,9 @@ Version 2 is a rewrite. Other N:Packages aren't needed anymore, agents became ha
 | `bundle.orca.Schedule(dt)`, `TryComplete()`, `Complete()`, `Run(dt)` | The same methods on the simulation |
 | `bundle.Dispose()`, `orca.DisposeAll()` | `Dispose()` |
 
-Agents among themselves behave exactly the same. Things are different around obstacles, as v1 had several issues there: see the [changelog](CHANGELOG.md).
+`AxisPair` is now part of `Nebukam.ORCA` instead of `Nebukam.Common`. `AddObstacle` takes an array or a span: call `ToArray()` on a list, and reverse the points yourself where you were using `inverseOrder`.
+
+Agents avoid each other the way they did, apart from a few cases that used to go wrong, such as two of them at the exact same position. Things are different around obstacles, as v1 had several issues there: see the [changelog](CHANGELOG.md).
 
 ## Credits
 

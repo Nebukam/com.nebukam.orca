@@ -53,7 +53,7 @@ namespace Nebukam.ORCA
         [NativeDisableParallelForRestriction] public NativeArray<float3> velocities;
 
         /// <summary>
-        /// Distance of the furthest neighbor of each agent during the last step. See <see cref="NeighborSearch"/>.
+        /// How far each agent had to look for its neighbors during the last step. See <see cref="NeighborSearch"/>.
         /// </summary>
         [NativeDisableParallelForRestriction] public NativeArray<float> reaches;
 

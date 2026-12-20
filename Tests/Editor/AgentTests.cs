@@ -298,6 +298,16 @@ namespace Nebukam.ORCA.Tests
             Assert.That(distance(VelocityNextTo(agent, other), float2(2f, 0f)), Is.GreaterThan(0.1f));
         }
 
+        [Test]
+        public void IgnoringAnyLayerIgnoresEveryone()
+        {
+            // Including the ones occupying more than the layers there are, which is what negating one gives.
+            AgentSettings agent = Walker, other = Walker;
+            agent.layerIgnore = ORCALayer.ANY;
+            other.layerOccupation = ~ORCALayer.L1;
+            AreClose(float2(2f, 0f), VelocityNextTo(agent, other));
+        }
+
         [TestCase(1.1f, false)]
         [TestCase(0.9f, true)]
         [TestCase(-0.9f, true)]
@@ -383,6 +393,32 @@ namespace Nebukam.ORCA.Tests
             AreClose(float2(2f * pow(0.9f, 3f), 0f), Position(agent));
         }
 
+        struct SlowSteerJob : IJob
+        {
+            public NativeArray<float3> prefVelocities;
+
+            public void Execute()
+            {
+                System.Threading.Thread.Sleep(50);
+                for (int i = 0; i < prefVelocities.Length; i++) { prefVelocities[i] = 1f; }
+            }
+        }
+
+        [Test]
+        public void JobsGivenWhileAStepIsRunningAreWaitedForToo()
+        {
+            AgentId agent = Add(0f);
+            JobHandle step = simulation.Schedule(k_DeltaTime);
+            JobHandle steer = new SlowSteerJob { prefVelocities = simulation.prefVelocities }.Schedule(step);
+            simulation.Schedule(k_DeltaTime, steer); // the first one isn't completed: only the time is kept
+            simulation.Complete();
+
+            bool wasWaitedFor = steer.IsCompleted;
+            steer.Complete();
+            Assert.That(wasWaitedFor);
+            AreClose(1f, plane.Flatten(simulation.GetPrefVelocity(agent)), 0f);
+        }
+
         [Test]
         public void StepsDontAllocate()
         {
@@ -429,6 +465,26 @@ namespace Nebukam.ORCA.Tests
             Assert.That(simulation.isDisposed);
             Assert.Throws<ObjectDisposedException>(() => simulation.Schedule(k_DeltaTime));
             Assert.Throws<ObjectDisposedException>(() => simulation.AddAgent(0f));
+        }
+
+        [Test]
+        public void NothingIsLeftOnceDisposed()
+        {
+            AgentId agent = Add(0f);
+            ObstacleId wall = simulation.AddObstacle(Lift(float2(-1f, 2f), float2(1f, 2f)));
+            simulation.Dispose();
+
+            Assert.That(simulation.Exists(agent), Is.False);
+            Assert.That(simulation.Exists(wall), Is.False);
+            Assert.That(simulation.agentCount, Is.Zero);
+            Assert.That(simulation.obstacleCount, Is.Zero);
+            Assert.Throws<ObjectDisposedException>(() => simulation.GetPosition(agent));
+            Assert.Throws<ObjectDisposedException>(() => simulation.SetPrefVelocity(agent, 0f));
+            Assert.Throws<ObjectDisposedException>(() => simulation.RemoveAgent(agent));
+            Assert.Throws<ObjectDisposedException>(() => simulation.GetObstacleSettings(wall));
+            Assert.Throws<ObjectDisposedException>(() => simulation.RemoveObstacle(wall));
+            Assert.Throws<ObjectDisposedException>(() => simulation.positions.ToArray());
+            Assert.Throws<ObjectDisposedException>(() => simulation.settings.ToArray());
         }
 
         #endregion

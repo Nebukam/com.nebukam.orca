@@ -61,7 +61,8 @@ namespace Nebukam.ORCA
         public UnsafeList<int> neighbors;
 
         /// <param name="reaches">
-        /// By slot, distance of the furthest neighbor of each agent during the last step. 0 if there wasn't any.
+        /// By slot, distance of the furthest neighbor of each agent during the last step, or how far it looked if it found
+        /// less of them than it could have. 0 for an agent that hasn't been through a step yet.
         /// </param>
         public NeighborSearch(in AgentTree.View agents, NativeArray<float> reaches, float deltaTime)
         {
@@ -79,7 +80,7 @@ namespace Nebukam.ORCA
 
         static float Range(in AgentSettings agent)
         {
-            return clamp(agent.radius + agent.neighborDist, 0f, 1e15f);
+            return clamp(agent.radius + agent.neighborDist, 0f, Box4.k_MaxRange);
         }
 
         /// <summary>
@@ -97,19 +98,16 @@ namespace Nebukam.ORCA
         public void MoveTo(int leaf, NativeArray<AgentSettings> settings)
         {
 
-            float2 low = Box4.k_Far, high = -Box4.k_Far;
             float reach = 0f;
 
             int first = leaf * BoxTree.k_LeafSize, end = min(first + BoxTree.k_LeafSize, m_agents.count);
             for (int index = first; index < end; index++)
             {
                 int slot = m_agents.slots[index];
-                float2 position = m_agents.bodies[index].position;
-                low = min(low, position);
-                high = max(high, position);
                 reach = max(reach, ExpectedReach(slot, settings[slot]));
             }
 
+            m_agents.GetLeafBounds(leaf, out float2 low, out float2 high);
             m_leaves.Clear();
             var query = new LeavesAroundQuery(low, high, reach, m_leaves);
             m_tree.Run(ref query);
@@ -170,11 +168,7 @@ namespace Nebukam.ORCA
             for (int i = 0; i < m_leaves.Length; i++)
             {
 
-                LeafPositions positions = m_agents.leaves[m_leaves[i]];
-                float4x2 x = positions.x - body.position.x, y = positions.y - body.position.y;
-                float4x2 distSq = x * x + y * y;
-
-                for (int hits = bitmask(distSq.c0 < reachSq) | bitmask(distSq.c1 < reachSq) << 4; hits != 0; hits &= hits - 1)
+                for (int hits = m_agents.leaves[m_leaves[i]].Within(body.position, reachSq, out float4x2 distSq); hits != 0; hits &= hits - 1)
                 {
                     int lane = tzcnt(hits), index = m_leaves[i] * BoxTree.k_LeafSize + lane;
                     if (index == self || !m_agents.bodies[index].IsInTheWayOf(body, layers)) { continue; }
@@ -309,11 +303,7 @@ namespace Nebukam.ORCA
         public void Visit(int leaf)
         {
 
-            LeafPositions positions = m_agents.leaves[leaf];
-            float4x2 x = positions.x - m_body.position.x, y = positions.y - m_body.position.y;
-            float4x2 distSq = x * x + y * y;
-
-            for (int hits = bitmask(distSq.c0 < limit) | bitmask(distSq.c1 < limit) << 4; hits != 0; hits &= hits - 1)
+            for (int hits = m_agents.leaves[leaf].Within(m_body.position, limit, out float4x2 distSq); hits != 0; hits &= hits - 1)
             {
 
                 int lane = tzcnt(hits), index = leaf * BoxTree.k_LeafSize + lane;

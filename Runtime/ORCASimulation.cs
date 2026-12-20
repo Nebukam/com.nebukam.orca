@@ -96,12 +96,12 @@ namespace Nebukam.ORCA
         /// <summary>
         /// Number of agents in the simulation.
         /// </summary>
-        public int agentCount => m_usedSlots.Length;
+        public int agentCount => isDisposed ? 0 : m_usedSlots.Length;
 
         public AgentId AddAgent(float3 position) { return AddAgent(position, AgentSettings.Default); }
 
         /// <summary>
-        /// Add an agent. It stays where it is until it is given a preferred velocity.
+        /// Add an agent. Until it is given a preferred velocity it has nowhere to go, and only moves to make way for others.
         /// </summary>
         public AgentId AddAgent(float3 position, in AgentSettings settings)
         {
@@ -139,7 +139,7 @@ namespace Nebukam.ORCA
         /// </summary>
         public bool Exists(AgentId agent)
         {
-            return agent.version != 0 && agent.index < m_slotCount && m_versions[agent.index] == agent.version;
+            return !isDisposed && agent.version != 0 && agent.index < m_slotCount && m_versions[agent.index] == agent.version;
         }
 
         public float3 GetPosition(AgentId agent) { return m_positions[Access(agent)]; }
@@ -178,28 +178,38 @@ namespace Nebukam.ORCA
         /// As for all the other arrays, get it again after adding agents rather than keeping it: it may have been replaced by a larger one.
         /// </para>
         /// </summary>
-        public NativeArray<float3> positions => m_positions.GetSubArray(0, m_slotCount);
+        public NativeArray<float3> positions => UsedPart(m_positions);
 
         /// <summary>
         /// Velocities of all the agents during the last step, at <see cref="AgentId.index"/>.
         /// </summary>
-        public NativeArray<float3> velocities => m_velocities.GetSubArray(0, m_slotCount);
+        public NativeArray<float3> velocities => UsedPart(m_velocities);
 
         /// <summary>
         /// Velocities all the agents would like to have, at <see cref="AgentId.index"/>.
         /// </summary>
-        public NativeArray<float3> prefVelocities => m_prefVelocities.GetSubArray(0, m_slotCount);
+        public NativeArray<float3> prefVelocities => UsedPart(m_prefVelocities);
 
         /// <summary>
         /// Settings of all the agents, at <see cref="AgentId.index"/>.
         /// </summary>
-        public NativeArray<AgentSettings> settings => m_settings.GetSubArray(0, m_slotCount);
+        public NativeArray<AgentSettings> settings => UsedPart(m_settings);
+
+        /// <summary>
+        /// The slots that have been used so far, which is all there is to see from outside.
+        /// </summary>
+        NativeArray<T> UsedPart<T>(NativeArray<T> array) where T : unmanaged
+        {
+            ThrowIfDisposed();
+            return array.GetSubArray(0, m_slotCount);
+        }
 
         /// <summary>
         /// Get ready to read or write something about an agent.
         /// </summary>
         int Access(AgentId agent)
         {
+            ThrowIfDisposed();
             if (isRunning) { Complete(); }
             if (!Exists(agent)) { throw new ArgumentException($"{agent} isn't part of this simulation, or not anymore."); }
             return agent.index;
@@ -246,7 +256,12 @@ namespace Nebukam.ORCA
             ThrowIfDisposed();
 
             m_time += deltaTime;
-            if (m_isStepScheduled) { return m_handle; }
+            if (m_isStepScheduled)
+            {
+                // Nothing is scheduled, but these jobs still have to be waited for like the ones of any other step.
+                m_handle = JobHandle.CombineDependencies(m_handle, dependsOn);
+                return m_handle;
+            }
 
             float stepTime = m_time;
             m_time = 0f;

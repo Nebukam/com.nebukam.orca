@@ -83,7 +83,8 @@ namespace Nebukam.ORCA
         /// </summary>
         public int maxNeighbors;
         /// <summary>
-        /// Maximum distance at which this agent considers avoiding other agents.
+        /// How far this agent looks for others to avoid, starting from its edge: the ones it considers
+        /// have their center within <see cref="radius"/> + neighborDist of its own.
         /// </summary>
         public float neighborDist;
 

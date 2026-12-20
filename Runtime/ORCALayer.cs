@@ -30,7 +30,7 @@ namespace Nebukam.ORCA
      ABC & ~AB = C //Remove a set of flags
      ( foo & AB) == AB ? //foo has AB set.
      ( foo & AB ) != 0 ? //foo has A and/or B set.
-     foo ^= A; // Toggle B in foo
+     foo ^= A; // Toggle A in foo
      foo &= ~A; //Remove A from foo
      foo |= A; //Adds A to foo
      */

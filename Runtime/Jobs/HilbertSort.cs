@@ -27,6 +27,14 @@ namespace Nebukam.ORCA
 {
 
     /// <summary>
+    /// Points to sort, wherever they come from.
+    /// </summary>
+    internal interface IPoints
+    {
+        float2 this[int index] { get; }
+    }
+
+    /// <summary>
     /// Sorts points along a Hilbert curve, a line that goes through a whole square without ever jumping:
     /// what is close on the curve is close on the plane.
     /// </summary>
@@ -58,15 +66,42 @@ namespace Nebukam.ORCA
         }
 
         /// <summary>
+        /// Sort as many of these points as said when creating this. The indexer tells where each of them ended.
+        /// </summary>
+        public void Run<TPoints>(ref TPoints points) where TPoints : struct, IPoints
+        {
+
+            float2 low = float.MaxValue, high = float.MinValue;
+            for (int i = 0; i < m_count; i++)
+            {
+                float2 point = points[i];
+                low = min(low, point);
+                high = max(high, point);
+            }
+            SetBounds(low, high);
+
+            for (int i = 0; i < m_count; i += 4)
+            {
+                // Past the end, repeat the last one.
+                int4 at = min(i + int4(0, 1, 2, 3), m_count - 1);
+                float2 a = points[at.x], b = points[at.y], c = points[at.z], d = points[at.w];
+                SetFour(i, float4(a.x, b.x, c.x, d.x), float4(a.y, b.y, c.y, d.y));
+            }
+
+            SortKeys();
+
+        }
+
+        /// <summary>
         /// The area that contains all the points. Has to be called before setting them.
         /// </summary>
-        public void SetBounds(float2 min, float2 max)
+        void SetBounds(float2 min, float2 max)
         {
             m_origin = min;
             m_scale = k_Resolution / math.max(cmax(max - min), 1e-6f);
         }
 
-        public void SetFour(int index, float4 x, float4 y)
+        void SetFour(int index, float4 x, float4 y)
         {
             uint4 px = (uint4)clamp((x - m_origin.x) * m_scale, 0f, k_Resolution);
             uint4 py = (uint4)clamp((y - m_origin.y) * m_scale, 0f, k_Resolution);
@@ -98,7 +133,7 @@ namespace Nebukam.ORCA
         /// <summary>
         /// Radix sort, three digits of 11 bits.
         /// </summary>
-        public void Run()
+        void SortKeys()
         {
 
             ulong* a = (ulong*)m_keys.GetUnsafePtr(), b = (ulong*)m_sorted.GetUnsafePtr();

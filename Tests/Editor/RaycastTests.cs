@@ -115,6 +115,23 @@ namespace Nebukam.ORCA.Tests
         }
 
         [Test]
+        public void RaysIgnoringAnyLayerGoThroughEverything()
+        {
+            AgentSettings agent = Walker;
+            agent.layerOccupation = ~ORCALayer.L1;
+            ObstacleSettings wall = ObstacleSettings.Default;
+            wall.layerOccupation = ~ORCALayer.L1;
+            Add(float2(5f, 0f), 0f, agent);
+            simulation.AddObstacle(Lift(float2(8f, -1f), float2(8f, 1f)), wall);
+
+            ORCARaycast ray = Ray(0f, float2(1f, 0f));
+            ORCARaycastHit hit = Cast(ray)[0];
+            Assert.That(hit.hitAgent && hit.hitObstacle);
+            ray.layerIgnore = ORCALayer.ANY;
+            Assert.That(Cast(ray)[0].anyHit, Is.False);
+        }
+
+        [Test]
         public void OneSidedRaysGoThroughBackFaces()
         {
             float2[] box = { float2(2f, -1f), float2(4f, -1f), float2(4f, 1f), float2(2f, 1f) };

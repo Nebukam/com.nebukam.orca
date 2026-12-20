@@ -39,7 +39,7 @@ namespace Nebukam.ORCA
         /// <summary>
         /// Number of obstacles in the simulation, both static and dynamic.
         /// </summary>
-        public int obstacleCount => m_obstacles.Length - m_freeObstacles.Count;
+        public int obstacleCount => isDisposed ? 0 : m_obstacles.Length - m_freeObstacles.Count;
 
         public ObstacleId AddObstacle(ReadOnlySpan<float3> points, bool isDynamic = false)
         {
@@ -90,7 +90,7 @@ namespace Nebukam.ORCA
         /// </summary>
         public bool Exists(ObstacleId id)
         {
-            return id.version != 0 && id.index < m_obstacles.Length && m_obstacles[id.index].version == id.version;
+            return !isDisposed && id.version != 0 && id.index < m_obstacles.Length && m_obstacles[id.index].version == id.version;
         }
 
         /// <summary>
@@ -126,6 +126,7 @@ namespace Nebukam.ORCA
 
         ref ObstacleSlot Access(ObstacleId id)
         {
+            ThrowIfDisposed();
             if (isRunning) { Complete(); }
             if (!Exists(id)) { throw new ArgumentException($"{id} isn't part of this simulation, or not anymore."); }
             return ref m_obstacles.ElementAt(id.index);

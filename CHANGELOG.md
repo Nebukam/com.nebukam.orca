@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.1]
+
+### Fixed
+
+- Jobs given to `Schedule` while the previous step wasn't completed were not waited for by `Complete`, `TryComplete` and `Dispose`.
+- Ignoring `ORCALayer.ANY` wasn't enough to ignore agents and obstacles whose layers were set by negating some, as in `~ORCALayer.L1`.
+- Using a simulation after `Dispose` could read freed memory in builds. It throws an `ObjectDisposedException` now, `Exists` returns false, and `agentCount` and `obstacleCount` are zero.
+
+### Changed
+
+- Internal cleanup: what was written in several places now has a single one. Agents behave the same, and steps take the same time.
+
+### Removed
+
+- The Doxygen configuration of v1, which was still in `Documentation~`.
+
 ## [2.0.0]
 
 A rewrite, as a standalone package. See the [README](README.md#upgrading-from-v1) for how to upgrade.

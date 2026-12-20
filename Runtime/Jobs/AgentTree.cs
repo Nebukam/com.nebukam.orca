@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System;
+using System.Runtime.CompilerServices;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
@@ -38,14 +39,22 @@ namespace Nebukam.ORCA
         public float radius;
         public float bottom;
         public float top;
-        public uint layers; // none if its collisions are disabled
+        public uint layers; // only the ones of ORCALayer.ANY, and none if its collisions are disabled
 
         /// <summary>
         /// Whether an agent aware of these layers would collide with this one, if they were at the same position on the plane.
         /// </summary>
         public bool IsInTheWayOf(in AgentBody other, uint layers)
         {
-            return (this.layers & layers) != 0 && bottom <= other.top && top >= other.bottom;
+            return Geometry.IsInTheWay(this.layers, bottom, top, layers, other.bottom, other.top);
+        }
+
+        /// <summary>
+        /// Whether that ray would hit this agent, if it went through it.
+        /// </summary>
+        public bool IsInTheWayOf(in FlatRay ray)
+        {
+            return Geometry.IsInTheWay(layers, bottom, top, ray.layers, ray.elevation, ray.elevation);
         }
     }
 
@@ -55,6 +64,18 @@ namespace Nebukam.ORCA
     internal struct LeafPositions
     {
         public float4x2 x, y;
+
+        /// <summary>
+        /// Which of these positions are closer to a point than a limit, one bit each.
+        /// </summary>
+        /// <param name="distSq">How far each of them is, squared.</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly int Within(float2 point, float limitSq, out float4x2 distSq)
+        {
+            float4x2 toX = x - point.x, toY = y - point.y;
+            distSq = toX * toX + toY * toY;
+            return bitmask(distSq.c0 < limitSq) | bitmask(distSq.c1 < limitSq) << 4;
+        }
     }
 
     /// <summary>
@@ -84,6 +105,18 @@ namespace Nebukam.ORCA
 
             public int count => slots.Length;
             public BoxTree tree => new BoxTree(nodes, count);
+
+            /// <summary>
+            /// The box around the agents of a leaf, as the tree has it: around their centers, or around their whole bodies.
+            /// </summary>
+            public readonly void GetLeafBounds(int leaf, out float2 low, out float2 high)
+            {
+                // The first nodes are the ones right above the leaves, four of them each.
+                Box4 node = nodes[leaf / 4];
+                int lane = leaf % 4;
+                low = float2(node.minX[lane], node.minY[lane]);
+                high = float2(node.maxX[lane], node.maxY[lane]);
+            }
         }
 
         public View GetView(int count)
@@ -212,31 +245,19 @@ namespace Nebukam.ORCA
             public NativeArray<ulong> bufferA;
             public NativeArray<ulong> bufferB;
 
+            struct Positions : IPoints
+            {
+                public NativeArray<AgentBody> bodies;
+                public float2 this[int index] => bodies[index].position;
+            }
+
             public void Execute()
             {
-
                 int count = bodies.Length;
                 var sort = new HilbertSort(count, bufferA, bufferB);
-
-                float2 low = float.MaxValue, high = float.MinValue;
-                for (int i = 0; i < count; i++)
-                {
-                    low = min(low, bodies[i].position);
-                    high = max(high, bodies[i].position);
-                }
-                sort.SetBounds(low, high);
-
-                for (int i = 0; i < count; i += 4)
-                {
-                    // Past the end, repeat the last one.
-                    int4 at = min(i + int4(0, 1, 2, 3), count - 1);
-                    float2 a = bodies[at.x].position, b = bodies[at.y].position, c = bodies[at.z].position, d = bodies[at.w].position;
-                    sort.SetFour(i, float4(a.x, b.x, c.x, d.x), float4(a.y, b.y, c.y, d.y));
-                }
-
-                sort.Run();
+                var positions = new Positions { bodies = bodies };
+                sort.Run(ref positions);
                 for (int i = 0; i < count; i++) { order[i] = slots[sort[i]]; }
-
             }
 
         }
@@ -287,7 +308,7 @@ namespace Nebukam.ORCA
                             radius = s.radius,
                             bottom = elevation,
                             top = elevation + s.height,
-                            layers = s.collisionEnabled ? (uint)s.layerOccupation : 0u
+                            layers = s.collisionEnabled ? (uint)(s.layerOccupation & ORCALayer.ANY) : 0u
                         };
 
                         leaf.x[i / 4][i % 4] = position.x;

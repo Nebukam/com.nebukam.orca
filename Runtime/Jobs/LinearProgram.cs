@@ -31,8 +31,6 @@ namespace Nebukam.ORCA
     internal static class LinearProgram
     {
 
-        const float k_Epsilon = 0.00001f;
-
         /// <summary>
         /// The velocity closest to the preferred one that satisfies all the lines, without exceeding max speed.
         /// When there is none, lines set by obstacles still hold and the others are violated as little as possible.

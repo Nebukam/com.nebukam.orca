@@ -32,8 +32,6 @@ namespace Nebukam.ORCA
     internal static class Constraints
     {
 
-        const float k_Epsilon = 0.00001f;
-
         static float2 DirectionOr(float2 v, float2 fallback)
         {
             float lengthSq = lengthsq(v);

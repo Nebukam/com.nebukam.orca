@@ -65,7 +65,8 @@ namespace Nebukam.ORCA
         /// </summary>
         public bool collisionEnabled;
         /// <summary>
-        /// Distance agents keep from the line, in addition to their own radius.
+        /// Distance agents keep from the line, in addition to their own <see cref="AgentSettings.radiusObst"/>.
+        /// Raycasts don't account for it, they hit the line itself.
         /// </summary>
         public float thickness;
         /// <summary>

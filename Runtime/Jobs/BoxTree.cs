@@ -36,6 +36,11 @@ namespace Nebukam.ORCA
         /// </summary>
         public const float k_Far = 1e18f;
 
+        /// <summary>
+        /// The furthest a query can look. It has to stay way below <see cref="k_Far"/>, for what is there to never be found.
+        /// </summary>
+        public const float k_MaxRange = 1e15f;
+
         public float4 minX, minY, maxX, maxY;
 
         /// <summary>

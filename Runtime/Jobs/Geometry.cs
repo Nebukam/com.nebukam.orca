@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Runtime.CompilerServices;
 using Unity.Mathematics;
 using static Unity.Mathematics.math;
 
@@ -26,6 +27,11 @@ namespace Nebukam.ORCA
 
     internal static class Geometry
     {
+
+        /// <summary>
+        /// What is small enough to be a rounding error, in the maths of the RVO2 library.
+        /// </summary>
+        public const float k_Epsilon = 0.00001f;
 
         /// <summary>
         /// Positive when b is counter-clockwise from a, zero when they are parallel.
@@ -47,6 +53,16 @@ namespace Nebukam.ORCA
         {
             float2 ab = b - a;
             return distancesq(point, a + ab * saturate(dot(point - a, ab) / lengthsq(ab)));
+        }
+
+        /// <summary>
+        /// Whether something is in the way of whoever is aware of these layers, between these elevations:
+        /// it has to be on one of the layers, and they have to overlap vertically.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsInTheWay(uint layers, float bottom, float top, uint awareOf, float low, float high)
+        {
+            return (layers & awareOf) != 0 && bottom <= high && top >= low;
         }
 
         /// <summary>
